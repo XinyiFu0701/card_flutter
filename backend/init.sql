@@ -1,0 +1,14 @@
+CREATE DATABASE IF NOT EXISTS erent CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE erent;
+
+CREATE TABLE IF NOT EXISTS cards (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    set_name VARCHAR(255) DEFAULT '',
+    number VARCHAR(50) DEFAULT '',
+    rarity VARCHAR(100) DEFAULT '',
+    image_url VARCHAR(500) DEFAULT '',
+    price DOUBLE DEFAULT 0,
+    embedding JSON DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

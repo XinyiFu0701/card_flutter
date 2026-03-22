@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:erent_flutter/services/api_service.dart';
+import 'package:erent_flutter/models/card_match.dart';
 
 class ScanScreen extends StatelessWidget {
   const ScanScreen({super.key});
@@ -8,27 +10,74 @@ class ScanScreen extends StatelessWidget {
     final ImagePicker picker = ImagePicker();
 
     try {
-      // Open the camera
-      final XFile? photo = await picker.pickImage(source: ImageSource.camera);
+      final XFile? photo = await picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 85,
+        maxWidth: 1024,
+      );
 
-      if (photo != null) {
-        // Navigate to scanning screen with the photo path
-        Navigator.pushNamed(
-          context,
-          '/scanning',
-          arguments: photo.path,
-        );
-      } else {
-        // User cancelled
+      if (photo == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No photo captured')),
+        );
+        return;
+      }
+
+      _showLoadingDialog(context);
+
+      try {
+        final matches = await ApiService.recognizeCard(photo.path);
+        Navigator.pop(context); // dismiss loading
+
+        if (matches.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No matching cards found. Try again with better lighting.')),
+          );
+          return;
+        }
+
+        Navigator.pushNamed(
+          context,
+          '/cardsDetected',
+          arguments: matches,
+        );
+      } catch (e) {
+        Navigator.pop(context); // dismiss loading
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Recognition failed: $e')),
         );
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(content: Text('Camera error: $e')),
       );
     }
+  }
+
+  void _showLoadingDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(
+        child: Card(
+          color: Color(0xFF2A0044),
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: Colors.purpleAccent),
+                SizedBox(height: 16),
+                Text(
+                  'Identifying card...',
+                  style: TextStyle(color: Colors.white, fontSize: 16),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -40,10 +89,8 @@ class ScanScreen extends StatelessWidget {
         elevation: 0,
         leading: null,
       ),
-
       body: Stack(
         children: [
-          // Background image + gradient
           Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
@@ -60,14 +107,12 @@ class ScanScreen extends StatelessWidget {
               ),
             ),
           ),
-
-          // Centered content
           Column(
             children: [
               const SizedBox(height: 147),
               const Center(
                 child: Text(
-                  "Snap a Photo.\nGet a valuation in 24-hours.",
+                  "Snap a Photo.\nIdentify your card instantly.",
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 28,
@@ -79,8 +124,6 @@ class ScanScreen extends StatelessWidget {
               const Spacer(),
             ],
           ),
-
-          // Button fixed at bottom
           Positioned(
             left: 0,
             right: 0,
